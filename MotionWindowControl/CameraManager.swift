@@ -171,13 +171,27 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
             (.littleTip, .littlePIP)
         ]
         var extendedCount = 0
+        var curledCount = 0
+        var weakestExtensionRatio: CGFloat = .greatestFiniteMagnitude
         for finger in fingerJoints {
             guard let tip = point(finger.tip), let pip = point(finger.pip) else { continue }
-            if distance(tip, wrist) > distance(pip, wrist) * 1.12 {
+            let pipDistance = distance(pip, wrist)
+            guard pipDistance > 0.001 else { continue }
+            let ratio = distance(tip, wrist) / pipDistance
+            weakestExtensionRatio = min(weakestExtensionRatio, ratio)
+            if ratio > 1.12 {
                 extendedCount += 1
+            } else if ratio < 1.05 {
+                curledCount += 1
             }
         }
         let isOpenPalm = extendedCount >= 4 && pinchRatio > GestureConfig.pinchReleaseRatio
+        // Fully open: every finger clearly extended (even the weakest
+        // one) and thumb spread away from the index finger.
+        let isFullyOpenPalm = extendedCount == 5
+            && weakestExtensionRatio > 1.22
+            && pinchRatio > 0.75
+        let isFist = curledCount >= 4 && extendedCount <= 1
 
         // Vision coordinates: origin bottom-left, unmirrored camera image.
         // Mirror x so moving your hand to your right moves the pointer right,
@@ -195,7 +209,10 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
         return HandData(
             pointer: pointer,
             pinchRatio: pinchRatio,
+            extendedFingerCount: extendedCount,
             isOpenPalm: isOpenPalm,
+            isFullyOpenPalm: isFullyOpenPalm,
+            isFist: isFist,
             timestamp: Date()
         )
     }

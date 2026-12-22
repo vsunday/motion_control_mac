@@ -82,15 +82,24 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
             }
 
+            HStack(spacing: 10) {
+                Text("Gesture")
+                    .foregroundStyle(.secondary)
+                Text(controller.gestureDescription)
+                    .fontWeight(.medium)
+            }
+
             Divider()
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("How to use").font(.headline)
                 Text("1. Start the camera and grant Accessibility permission.")
-                Text("2. Hold an open palm toward the camera for 1 second to arm (green pointer).")
+                Text("2. Hold a fist toward the camera for 1 second to arm (green pointer).")
                 Text("3. Point the green ring at another app's window. Your thumb–index midpoint is the pointer.")
                 Text("4. Pinch thumb and index finger together to grab the window, move your hand to drag, release to drop.")
-                Text("5. Hold an open palm again for 1 second to disarm.")
+                Text("5. Fully open your palm (all fingers spread) and hold still briefly to maximize the window under the pointer. Repeat to restore it.")
+                Text("6. Swipe an open palm left or right to change desktop.")
+                Text("7. Hold a fist again for 1 second to disarm.")
                 Text("Tip: move this window aside first — it refuses to drag itself. Primary display only in this MVP.")
                     .foregroundStyle(.secondary)
             }
