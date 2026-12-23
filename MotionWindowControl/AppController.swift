@@ -201,6 +201,24 @@ final class AppController: ObservableObject {
     // MARK: Pinch-drag
 
     private func updatePinch(data: HandData, pointer: CGPoint) {
+        // A fist is the arm/disarm pose, and its thumb-to-curled-index
+        // distance can read as a pinch. The fist must win: never start
+        // a pinch from it, and end any pinch that curls into one, or
+        // the pinch would block the arm/disarm hold (which requires
+        // !isPinching) and could drag a window while disarming.
+        if data.isFist {
+            if isPinching {
+                isPinching = false
+                if dragSession != nil {
+                    // Same guard as a normal pinch release: opening
+                    // the hand afterwards must not maximize.
+                    maximizeLatched = true
+                    fullyOpenReleasedSince = nil
+                }
+                endDrag()
+            }
+            return
+        }
         if !isPinching, data.pinchRatio < GestureConfig.pinchStartRatio {
             isPinching = true
             beginDragIfPossible(at: pointer)
