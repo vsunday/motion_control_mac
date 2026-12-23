@@ -64,6 +64,12 @@ enum GestureConfig {
     /// `swipeMaxSeconds`, mostly horizontally, to switch desktop.
     static let swipeMinDistance: CGFloat = 0.24
     static let swipeMaxSeconds: TimeInterval = 0.5
+
+    /// Swipe history must be one continuous open-palm movement. If
+    /// the palm was closed for longer than this, earlier points are
+    /// discarded, so closing, moving, and reopening cannot count
+    /// as a swipe. The gap tolerates a flickery Vision frame.
+    static let swipeGapSeconds: TimeInterval = 0.15
     static let swipeHorizontalDominance: CGFloat = 2.0
 
     /// After a desktop switch, ignore swipes for this long so the

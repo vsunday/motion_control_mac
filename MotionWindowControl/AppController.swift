@@ -41,6 +41,7 @@ final class AppController: ObservableObject {
 
     // Swipe (open palm moving horizontally) state.
     private var swipeHistory: [(time: Date, point: CGPoint)] = []
+    private var lastOpenPalmAt: Date?
     private var swipeCooldownUntil = Date.distantPast
 
     init() {
@@ -99,6 +100,7 @@ final class AppController: ObservableObject {
             fistHoldStart = nil
             fullyOpenSince = nil
             swipeHistory.removeAll()
+            lastOpenPalmAt = nil
             // Keep the latches through a brief hand loss so the same
             // pose cannot re-trigger when it reappears; clear them
             // only once the hand has been gone a while.
@@ -145,6 +147,11 @@ final class AppController: ObservableObject {
         } else {
             fullyOpenSince = nil
             swipeHistory.removeAll()
+            lastOpenPalmAt = nil
+            // The maximize latch must also release while pinching:
+            // closing into a pinch is a close-and-reopen, so the
+            // next fully open palm should be able to maximize.
+            updateMaximizeLatchRelease(data: data, now: now)
         }
 
         let state: PointerState = isPinching ? .pinching : (isArmed ? .armed : .disarmed)
@@ -267,6 +274,14 @@ final class AppController: ObservableObject {
         // Swipe first: a fast horizontal open-palm movement switches
         // desktop and suppresses maximize for the rest of this opening.
         if data.isOpenPalm {
+            // A swipe is one continuous open-palm movement. If the
+            // palm was closed for a while, discard the old points so
+            // a closed-hand move cannot count as a swipe on reopen.
+            if let lastOpenPalmAt,
+               now.timeIntervalSince(lastOpenPalmAt) > GestureConfig.swipeGapSeconds {
+                swipeHistory.removeAll()
+            }
+            lastOpenPalmAt = now
             swipeHistory.append((time: now, point: pointer))
             swipeHistory.removeAll { now.timeIntervalSince($0.time) > GestureConfig.swipeMaxSeconds }
             if now >= swipeCooldownUntil, let oldest = swipeHistory.first {
@@ -317,15 +332,27 @@ final class AppController: ObservableObject {
         } else {
             fullyOpenSince = nil
             fullyOpenStartPointer = nil
-            if maximizeLatched {
-                if fullyOpenReleasedSince == nil {
-                    fullyOpenReleasedSince = now
-                } else if let releasedSince = fullyOpenReleasedSince,
-                          now.timeIntervalSince(releasedSince) >= GestureConfig.poseReleaseSeconds {
-                    maximizeLatched = false
-                    fullyOpenReleasedSince = nil
-                }
-            }
+            updateMaximizeLatchRelease(data: data, now: now)
+        }
+    }
+
+    /// Clears the maximize latch once the hand has been seen not
+    /// fully open for `poseReleaseSeconds`. Runs in every state
+    /// (including while pinching), so any close-and-reopen counts.
+    /// Dropping a dragged window re-sets the latch at release, so
+    /// opening right after a drop still cannot maximize.
+    private func updateMaximizeLatchRelease(data: HandData, now: Date) {
+        guard !data.isFullyOpenPalm else {
+            fullyOpenReleasedSince = nil
+            return
+        }
+        guard maximizeLatched else { return }
+        if fullyOpenReleasedSince == nil {
+            fullyOpenReleasedSince = now
+        } else if let releasedSince = fullyOpenReleasedSince,
+                  now.timeIntervalSince(releasedSince) >= GestureConfig.poseReleaseSeconds {
+            maximizeLatched = false
+            fullyOpenReleasedSince = nil
         }
     }
 
@@ -368,6 +395,7 @@ final class AppController: ObservableObject {
         maximizeLatched = false
         fullyOpenReleasedSince = nil
         swipeHistory.removeAll()
+        lastOpenPalmAt = nil
     }
 
     private func setArmed(_ armed: Bool) {
@@ -383,6 +411,7 @@ final class AppController: ObservableObject {
             isPinching = false
             fullyOpenSince = nil
             swipeHistory.removeAll()
+            lastOpenPalmAt = nil
         }
         statusMessage = armed
             ? "Armed. Pinch to drag, fully open palm to maximize, swipe to change desktop."
